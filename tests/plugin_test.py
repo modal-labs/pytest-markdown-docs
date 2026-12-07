@@ -1517,3 +1517,72 @@ def test_main_py_is_skipped(testdir):
     result = testdir.runpytest("--markdown-docs")
     result.assert_outcomes()
     assert result.ret == pytest.ExitCode.NO_TESTS_COLLECTED
+
+
+def test_stdout_is_captured_by_default(testdir):
+    testdir.makefile(
+        ".md",
+        """
+        ```python
+        import sys
+        print("stdout from fence")
+        print("stderr from fence", file=sys.stderr)
+        ```
+        """,
+    )
+    result = testdir.runpytest("--markdown-docs")
+    result.assert_outcomes(passed=1)
+    assert "stdout from fence" not in result.stdout.str()
+    assert "stderr from fence" not in result.stderr.str()
+
+
+def test_stdout_is_shown_with_capture_disabled(testdir):
+    testdir.makefile(
+        ".md",
+        """
+        ```python
+        print("stdout from fence")
+        ```
+        """,
+    )
+    result = testdir.runpytest("--markdown-docs", "-s")
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(["*stdout from fence*"])
+
+
+def test_failing_fence_reports_captured_output(testdir):
+    testdir.makefile(
+        ".md",
+        """
+        ```python
+        import sys
+        print("stdout from fence")
+        print("stderr from fence", file=sys.stderr)
+        assert False
+        ```
+        """,
+    )
+    result = testdir.runpytest("--markdown-docs")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*- Captured stdout call -*",
+            "stdout from fence",
+            "*- Captured stderr call -*",
+            "stderr from fence",
+        ]
+    )
+
+
+def test_capsys_fixture(testdir):
+    testdir.makefile(
+        ".md",
+        """
+        ```python fixture:capsys
+        print("hello")
+        assert capsys.readouterr().out == "hello\\n"
+        ```
+        """,
+    )
+    result = testdir.runpytest("--markdown-docs")
+    result.assert_outcomes(passed=1)

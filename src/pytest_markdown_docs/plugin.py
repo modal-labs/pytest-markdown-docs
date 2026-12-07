@@ -140,19 +140,16 @@ class MarkdownInlinePythonItem(pytest.Item):
         last_exception = None
         for attempt in range(max_attempts):
             try:
-                # this ensures that pytest's stdout/stderr capture works during the test:
-                capman = self.config.pluginmanager.getplugin("capturemanager")
                 asyncio_runner = _get_asyncio_runner(self.fixture_request)
-                with capman.global_and_fixture_disabled():
-                    try:
-                        self.runner.runtest(
-                            self.test_definition,
-                            all_globals,
-                            asyncio_runner=asyncio_runner,
-                        )
-                    except TypeError:
-                        # Custom runner doesn't accept asyncio_runner kwarg
-                        self.runner.runtest(self.test_definition, all_globals)
+                try:
+                    self.runner.runtest(
+                        self.test_definition,
+                        all_globals,
+                        asyncio_runner=asyncio_runner,
+                    )
+                except TypeError:
+                    # Custom runner doesn't accept asyncio_runner kwarg
+                    self.runner.runtest(self.test_definition, all_globals)
 
                 # Success - test passed
                 if attempt > 0:
