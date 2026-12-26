@@ -575,6 +575,47 @@ def test_module_docstring_line_numbers(testdir):
     )
 
 
+def test_inherited_docstrings_are_not_collected(testdir):
+    testdir.makepyfile(
+        inherited_docstring='''
+        class Base:
+            """Summary line.
+
+            Longer description
+            of the class.
+
+            ```python
+            assert True
+            ```
+            """
+
+
+        class Child(Base):
+            def method(self):
+                """Method without fences."""
+
+
+        def documented():
+            """
+            ```python
+            raise Exception("foo")
+            ```
+            """
+        '''
+    )
+    result = testdir.runpytest("-v", "--markdown-docs")
+    # The fence of Base used to be collected again for Child, at a made up line
+    # that hid the fence of the function below it
+    result.assert_outcomes(passed=1, failed=1)
+    result.stdout.re_match_lines(
+        [
+            r".*::Base\[CodeFence#1\]\[line:7\] PASSED.*",
+            r".*::documented\[CodeFence#1\]\[line:20\] FAILED.*",
+        ],
+        consecutive=True,
+    )
+
+
 def test_custom_runner(testdir):
     testdir.makeconftest(
         """
