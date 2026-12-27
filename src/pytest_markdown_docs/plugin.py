@@ -384,7 +384,9 @@ class MarkdownDocstringCodeModule(pytest.Module):
         if id(object) in _visited_objects:
             return
         _visited_objects.add(id(object))
-        docstr = inspect.getdoc(object)
+        # inspect.getdoc falls back to the docstring of a base class, which has no
+        # position in the source of this object
+        docstr = inspect.getdoc(object) if object.__doc__ else None
 
         # Walk __dict__ like doctest.DocTestFinder does, instead of
         # inspect.getmembers(), so that descriptors are never evaluated.
